@@ -1,16 +1,18 @@
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 import { 
-  users, quizResults, courses, userProgress,
+  users, quizResults, courses, userProgress, liveSessions,
   type User, type InsertUser,
   type QuizResult, type CreateQuizResult,
-  type Course, type UserProgress
+  type Course, type CreateCourse,
+  type UserProgress, type LiveSession, type CreateLiveSession
 } from "@shared/schema";
 
 export interface IStorage {
   // User
   getUser(id: number): Promise<User | undefined>;
   getOrCreateUser(username: string): Promise<User>;
+  updateUserRole(userId: number, role: string): Promise<User>;
   
   // Quiz
   createQuizResult(result: CreateQuizResult): Promise<QuizResult>;
@@ -19,11 +21,17 @@ export interface IStorage {
   // Courses
   getCourses(): Promise<Course[]>;
   getCourse(id: number): Promise<Course | undefined>;
+  createCourse(course: CreateCourse): Promise<Course>;
   
   // Progress
   getUserProgress(userId: number, courseId: number): Promise<UserProgress | undefined>;
   getAllUserProgress(userId: number): Promise<UserProgress[]>;
   updateUserProgress(userId: number, courseId: number, completedModules: number): Promise<UserProgress>;
+
+  // Live Sessions
+  getLiveSessions(): Promise<LiveSession[]>;
+  createLiveSession(session: CreateLiveSession): Promise<LiveSession>;
+  toggleLiveSession(id: number): Promise<LiveSession | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -36,8 +44,16 @@ export class DatabaseStorage implements IStorage {
     const [existing] = await db.select().from(users).where(eq(users.username, username));
     if (existing) return existing;
     
-    const [user] = await db.insert(users).values({ username }).returning();
+    const [user] = await db.insert(users).values({ username, role: "user" }).returning();
     return user;
+  }
+
+  async updateUserRole(userId: number, role: string): Promise<User> {
+    const [updated] = await db.update(users)
+      .set({ role })
+      .where(eq(users.id, userId))
+      .returning();
+    return updated;
   }
 
   async createQuizResult(result: CreateQuizResult): Promise<QuizResult> {
@@ -63,46 +79,23 @@ export class DatabaseStorage implements IStorage {
     return course;
   }
 
-  async getUserProgress(userId: number, courseId: number): Promise<UserProgress | undefined> {
-    const [progress] = await db.select()
-      .from(userProgress)
-      .where(
-        eq(userProgress.userId, userId) && 
-        eq(userProgress.courseId, courseId)
-      ); // Note: Drizzle syntax might need logical AND properly or just where(and(...))
-         // But passing multiple arguments to where is deprecated in favor of and()
-         // Let's use chained where or explicit and() if I imported it.
-         // Actually, let's fix the syntax below using separate where clauses or 'and'.
-    
-    // Correct way:
-    const [p] = await db.select()
-      .from(userProgress)
-      .where(eq(userProgress.userId, userId))
-      // Filter in memory or use proper AND, but simple WHERE chaining works too if supported
-      // Or better, I'll import 'and' from drizzle-orm
-    
-    // Let's just do it cleanly with 'and'
-    return undefined; // Placeholder to rewrite correctly with import
+  async createCourse(course: CreateCourse): Promise<Course> {
+    const [newCourse] = await db.insert(courses).values(course).returning();
+    return newCourse;
   }
 
-  // RE-IMPLEMENTING CORRECTLY WITH IMPORT
-  async getUserProgressCorrectly(userId: number, courseId: number): Promise<UserProgress | undefined> {
-    const { and } = await import("drizzle-orm");
+  async getUserProgress(userId: number, courseId: number): Promise<UserProgress | undefined> {
     const [progress] = await db.select()
       .from(userProgress)
       .where(and(eq(userProgress.userId, userId), eq(userProgress.courseId, courseId)));
     return progress;
   }
-  
-  // I will implement this fully in the final file content below
-  
+
   async getAllUserProgress(userId: number): Promise<UserProgress[]> {
      return await db.select().from(userProgress).where(eq(userProgress.userId, userId));
   }
 
   async updateUserProgress(userId: number, courseId: number, completedModules: number): Promise<UserProgress> {
-    const { and } = await import("drizzle-orm");
-    
     const [existing] = await db.select()
       .from(userProgress)
       .where(and(eq(userProgress.userId, userId), eq(userProgress.courseId, courseId)));
@@ -123,6 +116,26 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return created;
     }
+  }
+
+  async getLiveSessions(): Promise<LiveSession[]> {
+    return await db.select().from(liveSessions).orderBy(desc(liveSessions.scheduledAt));
+  }
+
+  async createLiveSession(session: CreateLiveSession): Promise<LiveSession> {
+    const [newSession] = await db.insert(liveSessions).values(session).returning();
+    return newSession;
+  }
+
+  async toggleLiveSession(id: number): Promise<LiveSession | undefined> {
+    const [current] = await db.select().from(liveSessions).where(eq(liveSessions.id, id));
+    if (!current) return undefined;
+
+    const [updated] = await db.update(liveSessions)
+      .set({ isLive: !current.isLive })
+      .where(eq(liveSessions.id, id))
+      .returning();
+    return updated;
   }
 }
 

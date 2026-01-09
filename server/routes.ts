@@ -55,6 +55,18 @@ export async function registerRoutes(
   // Seed data
   await seedDatabase();
 
+  app.get(api.me.path, async (req, res) => {
+    const user = await storage.getUser(DEMO_USER_ID);
+    if (!user) return res.status(401).json({ message: "Not authenticated" });
+    res.json(user);
+  });
+
+  app.patch(api.updateRole.path, async (req, res) => {
+    const { role } = api.updateRole.input.parse(req.body);
+    const updated = await storage.updateUserRole(DEMO_USER_ID, role);
+    res.json(updated);
+  });
+
   // Quiz Routes
   app.post(api.quiz.submit.path, async (req, res) => {
     try {
@@ -104,6 +116,16 @@ export async function registerRoutes(
     res.json(response);
   });
 
+  app.post(api.courses.create.path, async (req, res) => {
+    const user = await storage.getUser(DEMO_USER_ID);
+    if (user?.role !== "admin" && user?.role !== "creator") {
+      return res.status(403).json({ message: "Only creators can add courses" });
+    }
+    const input = api.courses.create.input.parse(req.body);
+    const course = await storage.createCourse({ ...input, creatorId: DEMO_USER_ID });
+    res.status(201).json(course);
+  });
+
   app.post(api.courses.updateProgress.path, async (req, res) => {
     const courseId = Number(req.params.id);
     const { completedModules } = api.courses.updateProgress.input.parse(req.body);
@@ -115,6 +137,33 @@ export async function registerRoutes(
 
     const updated = await storage.updateUserProgress(DEMO_USER_ID, courseId, completedModules);
     res.json(updated);
+  });
+
+  // Live Session Routes
+  app.get(api.liveSessions.list.path, async (req, res) => {
+    const sessions = await storage.getLiveSessions();
+    res.json(sessions);
+  });
+
+  app.post(api.liveSessions.create.path, async (req, res) => {
+    const user = await storage.getUser(DEMO_USER_ID);
+    if (user?.role !== "admin" && user?.role !== "creator") {
+      return res.status(403).json({ message: "Only creators can schedule sessions" });
+    }
+    const input = api.liveSessions.create.input.parse(req.body);
+    const session = await storage.createLiveSession({
+      ...input,
+      scheduledAt: new Date(input.scheduledAt),
+      creatorId: DEMO_USER_ID
+    });
+    res.status(201).json(session);
+  });
+
+  app.patch(api.liveSessions.toggleLive.path, async (req, res) => {
+    const id = Number(req.params.id);
+    const session = await storage.toggleLiveSession(id);
+    if (!session) return res.status(404).json({ message: "Session not found" });
+    res.json(session);
   });
 
   return httpServer;
