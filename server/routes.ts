@@ -23,24 +23,60 @@ function calculatePersonality(answers: string[]): { type: string; description: s
 // Seed function
 async function seedDatabase() {
   const courses = await storage.getCourses();
-  if (courses.length === 0) {
-    const seedCourses = [
-      { title: "Introduction to Psychology", description: "Understand the basics of human behavior.", totalModules: 5, thumbnailUrl: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c" },
-      { title: "Advanced React Patterns", description: "Master modern React development.", totalModules: 8, thumbnailUrl: "https://images.unsplash.com/photo-1633356122544-f134324a6cee" },
-      { title: "Data Science Fundamentals", description: "Learn to analyze and visualize data.", totalModules: 12, thumbnailUrl: "https://images.unsplash.com/photo-1551288049-bebda4e38f71" }
-    ];
-    
-    // We need to access db directly or add createCourse to storage. 
-    // Since storage interface didn't have createCourse, I'll access db here or just mock it.
-    // For safety, I'll add createCourse to storage implementation in valid typescript file or just use direct DB access here if I imported db.
-    // But I should stick to storage. Let's assume storage has a generic insert or I can just leave it empty if I didn't add it.
-    // Actually, I'll just use the db import from ./db to seed.
-    const { db } = await import("./db");
-    const { courses: coursesTable } = await import("@shared/schema");
-    
-    await db.insert(coursesTable).values(seedCourses);
+  if (courses.length > 0) return;
+
+  const { db } = await import("./db");
+  const { courses: coursesTable, users } = await import("@shared/schema");
+
+  // 1️⃣ Ensure a creator user exists
+  const [creator] = await db
+    .insert(users)
+    .values({
+      username: "admin",
+      name: "Admin",
+      email: "admin@example.com",
+      role: "user",
+    })
+    .onConflictDoNothing({ target: users.email })
+    .returning();
+
+  // If user already existed, fetch it
+  const creatorUser =
+    creator ??
+    (await db.select().from(users).where(eq(users.email, "admin@example.com")))[0];
+
+  if (!creatorUser) {
+    throw new Error("Failed to create or fetch seed user");
   }
+
+  // 2️⃣ Seed courses with creatorId
+  const seedCourses = [
+    {
+      title: "Introduction to Psychology",
+      description: "Understand the basics of human behavior.",
+      totalModules: 5,
+      thumbnailUrl: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c",
+      creatorId: creatorUser.id,
+    },
+    {
+      title: "Advanced React Patterns",
+      description: "Master modern React development.",
+      totalModules: 8,
+      thumbnailUrl: "https://images.unsplash.com/photo-1633356122544-f134324a6cee",
+      creatorId: creatorUser.id,
+    },
+    {
+      title: "Data Science Fundamentals",
+      description: "Learn to analyze and visualize data.",
+      totalModules: 12,
+      thumbnailUrl: "https://images.unsplash.com/photo-1551288049-bebda4e38f71",
+      creatorId: creatorUser.id,
+    },
+  ];
+
+  await db.insert(coursesTable).values(seedCourses);
 }
+
 
 export async function registerRoutes(
   httpServer: Server,

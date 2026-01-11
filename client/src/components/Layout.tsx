@@ -17,7 +17,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <aside className="w-full md:w-64 bg-white border-b md:border-r border-slate-200 sticky top-0 z-50 md:h-screen">
         <div className="p-6">
           <h1 className="text-2xl font-display font-bold bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">
-            MindPath
+            Anchor
           </h1>
         </div>
         
