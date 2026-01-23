@@ -1,17 +1,19 @@
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
+import bcrypt from "bcrypt";
 import { 
-  users, quizResults, courses, userProgress, liveSessions,
-  type User, type InsertUser,
+  users, quizResults, courses, userProgress, courseSessions,
+  type User,
   type QuizResult, type CreateQuizResult,
   type Course, type CreateCourse,
-  type UserProgress, type LiveSession, type CreateLiveSession
+  type UserProgress, type CourseSession, type CreateCourseSession
 } from "@shared/schema";
 
 export interface IStorage {
   // User
-  getUser(id: number): Promise<User | undefined>;
-  getOrCreateUser(username: string): Promise<User>;
+  getUserById(id: number): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(username: string, password: string): Promise<User>;
   updateUserRole(userId: number, role: string): Promise<User>;
   
   // Quiz
@@ -28,23 +30,25 @@ export interface IStorage {
   getAllUserProgress(userId: number): Promise<UserProgress[]>;
   updateUserProgress(userId: number, courseId: number, completedModules: number): Promise<UserProgress>;
 
-  // Live Sessions
-  getLiveSessions(): Promise<LiveSession[]>;
-  createLiveSession(session: CreateLiveSession): Promise<LiveSession>;
-  toggleLiveSession(id: number): Promise<LiveSession | undefined>;
+  // Course Sessions
+  getCourseSessions(courseId: number): Promise<CourseSession[]>;
+  createCourseSession(session: CreateCourseSession): Promise<CourseSession>;
 }
 
 export class DatabaseStorage implements IStorage {
-  async getUser(id: number): Promise<User | undefined> {
+  async getUserById(id: number): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
   }
 
-  async getOrCreateUser(username: string): Promise<User> {
-    const [existing] = await db.select().from(users).where(eq(users.username, username));
-    if (existing) return existing;
-    
-    const [user] = await db.insert(users).values({ username, role: "user" }).returning();
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
+  }
+
+  async createUser(username: string, password: string): Promise<User> {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const [user] = await db.insert(users).values({ username, password: hashedPassword, role: "user" }).returning();
     return user;
   }
 
@@ -118,24 +122,13 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getLiveSessions(): Promise<LiveSession[]> {
-    return await db.select().from(liveSessions).orderBy(desc(liveSessions.scheduledAt));
+  async getCourseSessions(courseId: number): Promise<CourseSession[]> {
+    return await db.select().from(courseSessions).where(eq(courseSessions.courseId, courseId)).orderBy(desc(courseSessions.scheduledAt));
   }
 
-  async createLiveSession(session: CreateLiveSession): Promise<LiveSession> {
-    const [newSession] = await db.insert(liveSessions).values(session).returning();
+  async createCourseSession(session: CreateCourseSession): Promise<CourseSession> {
+    const [newSession] = await db.insert(courseSessions).values(session).returning();
     return newSession;
-  }
-
-  async toggleLiveSession(id: number): Promise<LiveSession | undefined> {
-    const [current] = await db.select().from(liveSessions).where(eq(liveSessions.id, id));
-    if (!current) return undefined;
-
-    const [updated] = await db.update(liveSessions)
-      .set({ isLive: !current.isLive })
-      .where(eq(liveSessions.id, id))
-      .returning();
-    return updated;
   }
 }
 

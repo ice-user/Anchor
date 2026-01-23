@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { quizResults, courses, userProgress, liveSessions, users } from './schema';
+import { quizResults, courses, userProgress, users, courseSessions } from './schema';
 
 export const errorSchemas = {
   validation: z.object({
@@ -15,6 +15,37 @@ export const errorSchemas = {
 };
 
 export const api = {
+  register: {
+    method: 'POST' as const,
+    path: '/api/register',
+    input: z.object({
+      username: z.string(),
+      password: z.string(),
+    }),
+    responses: {
+      201: z.custom<typeof users.$inferSelect>(),
+      409: z.object({ message: z.string() }),
+    }
+  },
+  login: {
+    method: 'POST' as const,
+    path: '/api/login',
+    input: z.object({
+      username: z.string(),
+      password: z.string(),
+    }),
+    responses: {
+      200: z.custom<typeof users.$inferSelect>(),
+      401: z.object({ message: z.string() }),
+    }
+  },
+  logout: {
+    method: 'POST' as const,
+    path: '/api/logout',
+    responses: {
+      204: z.void(),
+    }
+  },
   me: {
     method: 'GET' as const,
     path: '/api/me',
@@ -85,17 +116,17 @@ export const api = {
       },
     },
   },
-  liveSessions: {
+  courseSessions: {
     list: {
       method: 'GET' as const,
-      path: '/api/live-sessions',
+      path: '/api/courses/:courseId/sessions',
       responses: {
-        200: z.array(z.custom<typeof liveSessions.$inferSelect>()),
+        200: z.array(z.custom<typeof courseSessions.$inferSelect>()),
       },
     },
     create: {
       method: 'POST' as const,
-      path: '/api/live-sessions',
+      path: '/api/courses/:courseId/sessions',
       input: z.object({
         title: z.string(),
         description: z.string(),
@@ -103,19 +134,10 @@ export const api = {
         meetingUrl: z.string().optional(),
       }),
       responses: {
-        201: z.custom<typeof liveSessions.$inferSelect>(),
+        201: z.custom<typeof courseSessions.$inferSelect>(),
         403: z.object({ message: z.string() }),
       },
     },
-    toggleLive: {
-      method: 'PATCH' as const,
-      path: '/api/live-sessions/:id/toggle',
-      responses: {
-        200: z.custom<typeof liveSessions.$inferSelect>(),
-        403: z.object({ message: z.string() }),
-        404: errorSchemas.notFound,
-      }
-    }
   }
 };
 

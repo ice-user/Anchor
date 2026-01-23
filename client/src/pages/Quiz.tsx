@@ -7,49 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { ChevronRight, Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
-
-const questions = [
-  {
-    id: 1,
-    text: "When facing a new problem, I usually...",
-    options: [
-      "Analyze the data and facts first",
-      "Trust my gut instinct and intuition",
-      "Ask others for their opinions",
-      "Look for similar past experiences"
-    ]
-  },
-  {
-    id: 2,
-    text: "In a group project, I prefer to...",
-    options: [
-      "Take charge and lead the direction",
-      "Focus on the technical details",
-      "Ensure everyone gets along",
-      "Brainstorm creative ideas"
-    ]
-  },
-  {
-    id: 3,
-    text: "I feel most energized when...",
-    options: [
-      "Solving a complex puzzle alone",
-      "Discussing ideas with a lively group",
-      "Organizing and planning my schedule",
-      "Creating something artistic or new"
-    ]
-  },
-  {
-    id: 4,
-    text: "When making a decision, I value...",
-    options: [
-      "Logic and consistency",
-      "Harmony and people's feelings",
-      "Innovation and novelty",
-      "Efficiency and results"
-    ]
-  }
-];
+import { questions } from "@/lib/personality-test";
 
 export default function Quiz() {
   const [currentStep, setCurrentStep] = useState(0);
@@ -57,9 +15,9 @@ export default function Quiz() {
   const { mutate: submitQuiz, isPending } = useSubmitQuiz();
   const [, setLocation] = useLocation();
 
-  const handleSelect = (option: string) => {
+  const handleSelect = (optionValue: string) => {
     const newAnswers = [...answers];
-    newAnswers[currentStep] = option;
+    newAnswers[currentStep] = optionValue;
     setAnswers(newAnswers);
   };
 
@@ -75,7 +33,7 @@ export default function Quiz() {
 
   const progress = ((currentStep + 1) / questions.length) * 100;
   const currentQuestion = questions[currentStep];
-  const isSelected = (option: string) => answers[currentStep] === option;
+  const isSelected = (optionValue: string) => answers[currentStep] === optionValue;
   const canProceed = !!answers[currentStep];
 
   return (
@@ -105,25 +63,25 @@ export default function Quiz() {
               {currentQuestion.options.map((option, idx) => (
                 <div
                   key={idx}
-                  onClick={() => handleSelect(option)}
+                  onClick={() => handleSelect(option.value)}
                   className={cn(
                     "quiz-option group flex items-start gap-4",
-                    isSelected(option) && "selected"
+                    isSelected(option.value) && "selected"
                   )}
                 >
                   <div className={cn(
                     "w-6 h-6 rounded-full border-2 flex items-center justify-center mt-0.5 transition-colors",
-                    isSelected(option) 
+                    isSelected(option.value) 
                       ? "border-primary bg-primary text-white" 
                       : "border-slate-300 group-hover:border-primary/50"
                   )}>
-                    {isSelected(option) && <Check className="w-3.5 h-3.5" />}
+                    {isSelected(option.value) && <Check className="w-3.5 h-3.5" />}
                   </div>
                   <span className={cn(
                     "text-lg font-medium transition-colors",
-                    isSelected(option) ? "text-primary-900" : "text-slate-600"
+                    isSelected(option.value) ? "text-primary-900" : "text-slate-600"
                   )}>
-                    {option}
+                    {option.text}
                   </span>
                 </div>
               ))}

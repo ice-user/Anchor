@@ -1,13 +1,15 @@
 import { Layout } from "@/components/Layout";
+import { useAuth } from "@/hooks/use-auth.tsx";
 import { useQuizResult } from "@/hooks/use-quiz";
 import { useCourses, useUpdateProgress } from "@/hooks/use-courses";
 import { CourseCard } from "@/components/CourseCard";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Loader2, ArrowRight, Sparkles, Trophy } from "lucide-react";
+import { Loader2, ArrowRight, Sparkles, Trophy , PlayCircle } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const { data: result, isLoading: resultLoading } = useQuizResult();
   const { data: courses, isLoading: coursesLoading } = useCourses();
   const { mutate: updateProgress, isPending: isUpdating } = useUpdateProgress();
@@ -124,9 +126,16 @@ export default function Dashboard() {
               </div>
               Recommended for You
             </h2>
-            <Link href="/courses" className="text-primary font-medium hover:underline flex items-center gap-1">
-              View All <ArrowRight className="w-4 h-4" />
-            </Link>
+            <div className="flex items-center gap-4">
+              {(user?.role === "admin" || user?.role === "creator") && (
+                <Link href="/create-course">
+                  <Button variant="outline">Create Course</Button>
+                </Link>
+              )}
+              <Link href="/courses" className="text-primary font-medium hover:underline flex items-center gap-1">
+                View All <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

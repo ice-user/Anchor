@@ -1,15 +1,33 @@
 import { Link, useLocation } from "wouter";
-import { Brain, LayoutDashboard, GraduationCap } from "lucide-react";
+import { Brain, LayoutDashboard, GraduationCap, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+  const queryClient = useQueryClient();
 
   const navItems = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
     { href: "/quiz", label: "Take Quiz", icon: Brain },
     { href: "/courses", label: "Courses", icon: GraduationCap },
   ];
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/logout", {
+        method: "POST",
+      });
+      if (!res.ok) {
+        throw new Error("Logout failed");
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+      setLocation("/login");
+    },
+  });
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row font-body">
@@ -42,6 +60,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
+          <Button 
+            variant="ghost" 
+            className="mt-4 flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            onClick={() => logoutMutation.mutate()}
+            disabled={logoutMutation.isPending}
+          >
+            <LogOut className="w-5 h-5 stroke-2" />
+            Logout
+          </Button>
         </nav>
       </aside>
 

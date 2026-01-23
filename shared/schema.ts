@@ -5,6 +5,7 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
+  password: text("password").notNull(),
   role: text("role").notNull().default("user"), // "user", "admin", "creator"
 });
 
@@ -24,6 +25,7 @@ export const courses = pgTable("courses", {
   thumbnailUrl: text("thumbnail_url"),
   totalModules: integer("total_modules").notNull().default(10),
   creatorId: integer("creator_id").notNull(),
+  recommendedFor: jsonb("recommended_for").$type<string[]>(),
 });
 
 export const userProgress = pgTable("user_progress", {
@@ -34,29 +36,28 @@ export const userProgress = pgTable("user_progress", {
   isCompleted: boolean("is_completed").default(false),
 });
 
-export const liveSessions = pgTable("live_sessions", {
+export const courseSessions = pgTable("course_sessions", {
   id: serial("id").primaryKey(),
+  courseId: integer("course_id").notNull(),
   title: text("title").notNull(),
   description: text("description").notNull(),
   scheduledAt: timestamp("scheduled_at").notNull(),
-  creatorId: integer("creator_id").notNull(),
   meetingUrl: text("meeting_url"),
-  isLive: boolean("is_live").default(false),
 });
 
 export const insertUserSchema = createInsertSchema(users);
 export const insertQuizResultSchema = createInsertSchema(quizResults).omit({ id: true, createdAt: true });
 export const insertCourseSchema = createInsertSchema(courses).omit({ id: true });
 export const insertProgressSchema = createInsertSchema(userProgress).omit({ id: true });
-export const insertLiveSessionSchema = createInsertSchema(liveSessions).omit({ id: true });
+export const insertCourseSessionSchema = createInsertSchema(courseSessions).omit({ id: true });
 
 export type User = typeof users.$inferSelect;
 export type QuizResult = typeof quizResults.$inferSelect;
 export type Course = typeof courses.$inferSelect;
 export type UserProgress = typeof userProgress.$inferSelect;
-export type LiveSession = typeof liveSessions.$inferSelect;
+export type CourseSession = typeof courseSessions.$inferSelect;
 
 export type CreateQuizResult = z.infer<typeof insertQuizResultSchema>;
 export type UpdateProgress = z.infer<typeof insertProgressSchema>;
 export type CreateCourse = z.infer<typeof insertCourseSchema>;
-export type CreateLiveSession = z.infer<typeof insertLiveSessionSchema>;
+export type CreateCourseSession = z.infer<typeof insertCourseSessionSchema>;
