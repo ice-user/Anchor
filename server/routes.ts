@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import type { Server } from "http";
 import passport from "passport";
 import bcrypt from "bcrypt";
@@ -6,6 +6,8 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { and } from "drizzle-orm"; // Need this if using explicit drizzle queries here, but we use storage
+import { registerTeacherRoutes } from "./routes/teacherRoutes";
+import { registerEnrollmentRoutes } from "./routes/enrollmentRoutes";
 
 // Helper to calculate personality from answers
 const personalityTypes = {
@@ -28,9 +30,11 @@ const personalityTypes = {
 };
 
 function calculatePersonality(answers: string[]): { type: string; description: string; traits: string[] } {
-  const counts = { E: 0, I: 0, S: 0, N: 0, T: 0, F: 0, J: 0, P: 0 };
+  const counts: Record<string, number> = { E: 0, I: 0, S: 0, N: 0, T: 0, F: 0, J: 0, P: 0 };
   answers.forEach((answer) => {
-    counts[answer]++;
+    if (answer in counts) {
+      counts[answer]++;
+    }
   });
 
   const personalityCode = [
@@ -40,7 +44,7 @@ function calculatePersonality(answers: string[]): { type: string; description: s
     counts.J > counts.P ? "J" : "P",
   ].join("");
 
-  const personality = personalityTypes[personalityCode];
+  const personality = personalityTypes[personalityCode as keyof typeof personalityTypes];
 
   // Simple trait mapping for now
   const traits = personalityCode.split('');
@@ -138,7 +142,7 @@ export async function registerRoutes(
   });
 
   // Middleware to protect routes
-  const isAuthenticated = (req, res, next) => {
+  const isAuthenticated = (req: Request, res: Response, next: NextFunction) => {
     if (req.isAuthenticated()) {
       return next();
     }
@@ -169,7 +173,7 @@ export async function registerRoutes(
         userId: (req.user as any).id,
         personalityType: type,
         description,
-        traits
+        traits: traits as any
       });
       
       res.status(201).json(result);
@@ -258,6 +262,10 @@ export async function registerRoutes(
     });
     res.status(201).json(session);
   });
+
+  // Register teacher and enrollment routes
+  await registerTeacherRoutes(app);
+  await registerEnrollmentRoutes(app);
 
   return httpServer;
 }

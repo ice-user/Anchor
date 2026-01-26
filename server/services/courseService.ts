@@ -2,7 +2,6 @@
 import { db } from '../db'; // Your Drizzle instance from server/db.ts
 import { courses as courseSchema, insertCourseSchema, CreateCourse, Course } from '@shared/schema';
 import { eq } from 'drizzle-orm';
-import { SQL } from 'drizzle-orm/pg-core'; // For potential complex queries if needed
 
 // Function to get all courses. Can be filtered by role if needed.
 export const getAllCourses = async (): Promise<Course[]> => {
@@ -22,7 +21,11 @@ export const getCourseById = async (id: number): Promise<Course | undefined> => 
 // Function to create a new course. Requires creatorId.
 export const createCourse = async (courseData: CreateCourse, creatorId: number): Promise<Course> => {
   // Ensure creatorId is included, as it's required by the schema
-  const newCourseData = { ...courseData, creatorId: creatorId };
+  const newCourseData = { 
+    ...courseData, 
+    creatorId: creatorId,
+    recommendedFor: courseData.recommendedFor ? Array.from(courseData.recommendedFor) : null
+  } as any;
   const result = await db.insert(courseSchema).values(newCourseData).returning();
   return result[0]; // Drizzle's returning() returns an array, so we take the first element.
 };
@@ -34,8 +37,13 @@ export const updateCourse = async (id: number, courseData: Partial<CreateCourse>
   // If a course requires the creatorId to be set, you might need to fetch it first.
   // For simplicity, we'll allow updates if the course exists and the user has permission (handled by middleware).
 
+  const updateData = courseData as any;
+  if (updateData.recommendedFor) {
+    updateData.recommendedFor = Array.from(updateData.recommendedFor);
+  }
+
   const result = await db.update(courseSchema)
-    .set(courseData)
+    .set(updateData)
     .where(eq(courseSchema.id, id))
     .returning();
   return result[0];

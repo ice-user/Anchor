@@ -1,18 +1,27 @@
 import { Link, useLocation } from "wouter";
-import { Brain, LayoutDashboard, GraduationCap, LogOut } from "lucide-react";
+import { Brain, LayoutDashboard, GraduationCap, LogOut, BookOpen, Calendar } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useLocation();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const navItems = [
+  const baseNavItems = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
     { href: "/quiz", label: "Take Quiz", icon: Brain },
-    { href: "/courses", label: "Courses", icon: GraduationCap },
+    { href: "/courses", label: "Browse Courses", icon: GraduationCap },
+    { href: "/dashboard", label: "My Classes", icon: Calendar },
   ];
+
+  const teacherNavItems = user?.role === "creator" || user?.role === "admin" 
+    ? [{ href: "/teacher", label: "Teach", icon: BookOpen }]
+    : [];
+
+  const navItems = [...baseNavItems, ...teacherNavItems];
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
@@ -42,7 +51,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <nav className="px-4 pb-4 md:py-2 flex md:flex-col gap-2 overflow-x-auto md:overflow-visible">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = location === item.href;
+            const isActive = location === item.href || location.startsWith(item.href + "/");
             
             return (
               <Link 

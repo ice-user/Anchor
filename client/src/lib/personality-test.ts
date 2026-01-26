@@ -84,9 +84,11 @@ export const personalityTypes = {
 };
 
 export function calculatePersonality(answers: string[]) {
-  const counts = { E: 0, I: 0, S: 0, N: 0, T: 0, F: 0, J: 0, P: 0 };
+  const counts: Record<string, number> = { E: 0, I: 0, S: 0, N: 0, T: 0, F: 0, J: 0, P: 0 };
   answers.forEach((answer) => {
-    counts[answer]++;
+    if (answer in counts) {
+      counts[answer]++;
+    }
   });
 
   const personality = [
@@ -96,5 +98,5 @@ export function calculatePersonality(answers: string[]) {
     counts.J > counts.P ? "J" : "P",
   ].join("");
 
-  return personalityTypes[personality];
+  return personalityTypes[personality as keyof typeof personalityTypes];
 }

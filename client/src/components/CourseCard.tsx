@@ -1,17 +1,77 @@
 import { Course } from "@shared/schema";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
-import { PlayCircle, CheckCircle, BookOpen } from "lucide-react";
+import { PlayCircle, CheckCircle, BookOpen, LogIn } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLocation } from "wouter";
+import { useAuth } from "@/hooks/use-auth";
 
 interface CourseCardProps {
-  course: Course & { progress: number; isCompleted: boolean };
-  onProgress: (id: number, currentModules: number) => void;
-  isUpdating: boolean;
+  course: Course & { progress?: number; isCompleted?: boolean };
+  onProgress?: (id: number, currentModules: number) => void;
+  isUpdating?: boolean;
+  isEnrollmentCard?: boolean;
 }
 
-export function CourseCard({ course, onProgress, isUpdating }: CourseCardProps) {
-  const percentage = Math.round((course.progress / course.totalModules) * 100);
+export function CourseCard({ 
+  course, 
+  onProgress, 
+  isUpdating,
+  isEnrollmentCard = false
+}: CourseCardProps) {
+  const [, navigate] = useLocation();
+  const { user } = useAuth();
+  
+  const percentage = course.progress ? Math.round((course.progress / course.totalModules) * 100) : 0;
+
+  if (isEnrollmentCard) {
+    return (
+      <div className="group bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-xl hover:border-primary/20 transition-all duration-300 overflow-hidden flex flex-col h-full">
+        {/* Course Image Area */}
+        <div className="h-40 bg-slate-100 relative overflow-hidden">
+          {course.thumbnailUrl ? (
+            <img 
+              src={course.thumbnailUrl} 
+              alt={course.title}
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-indigo-50 to-purple-50">
+              <BookOpen className="w-12 h-12 text-primary/20" />
+            </div>
+          )}
+        </div>
+
+        <div className="p-6 flex flex-col flex-1">
+          <h3 className="text-xl font-display font-bold text-slate-900 mb-2 group-hover:text-primary transition-colors">
+            {course.title}
+          </h3>
+          <p className="text-slate-500 text-sm leading-relaxed mb-6 line-clamp-3 flex-1">
+            {course.description}
+          </p>
+
+          <div className="space-y-3">
+            <Button
+              className="w-full rounded-lg font-semibold gap-2"
+              onClick={() => navigate(`/courses/${course.id}`)}
+            >
+              {user ? (
+                <>
+                  <LogIn className="w-4 h-4" />
+                  View & Enroll
+                </>
+              ) : (
+                <>
+                  <LogIn className="w-4 h-4" />
+                  Sign In to Enroll
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="group bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-xl hover:border-primary/20 transition-all duration-300 overflow-hidden flex flex-col h-full">
@@ -61,7 +121,7 @@ export function CourseCard({ course, onProgress, isUpdating }: CourseCardProps) 
             <Button
               size="sm"
               disabled={isUpdating || course.isCompleted}
-              onClick={() => onProgress(course.id, course.progress)}
+              onClick={() => onProgress && onProgress(course.id, course.progress || 0)}
               className={cn(
                 "rounded-lg font-semibold transition-all duration-300",
                 course.isCompleted 

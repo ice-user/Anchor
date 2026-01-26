@@ -2,11 +2,13 @@ import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { 
-  users, quizResults, courses, userProgress, courseSessions,
+  users, quizResults, courses, userProgress, courseSessions, enrollments, classSchedules,
   type User,
   type QuizResult, type CreateQuizResult,
   type Course, type CreateCourse,
-  type UserProgress, type CourseSession, type CreateCourseSession
+  type UserProgress, type CourseSession, type CreateCourseSession,
+  type Enrollment, type CreateEnrollment,
+  type ClassSchedule, type CreateClassSchedule
 } from "@shared/schema";
 
 export interface IStorage {
@@ -33,6 +35,27 @@ export interface IStorage {
   // Course Sessions
   getCourseSessions(courseId: number): Promise<CourseSession[]>;
   createCourseSession(session: CreateCourseSession): Promise<CourseSession>;
+  
+  // Enrollments
+  enrollStudent(enrollment: CreateEnrollment): Promise<Enrollment>;
+  getStudentEnrollments(studentId: number): Promise<Enrollment[]>;
+  getCourseEnrollments(courseId: number): Promise<Enrollment[]>;
+  getEnrollment(studentId: number, courseId: number): Promise<Enrollment | undefined>;
+  approveEnrollment(enrollmentId: number): Promise<Enrollment>;
+  rejectEnrollment(enrollmentId: number): Promise<Enrollment>;
+  
+  // Class Schedules
+  getClassSchedules(courseId: number): Promise<ClassSchedule[]>;
+  getClassSchedule(id: number): Promise<ClassSchedule | undefined>;
+  createClassSchedule(schedule: CreateClassSchedule): Promise<ClassSchedule>;
+  updateClassSchedule(id: number, data: Partial<CreateClassSchedule>): Promise<ClassSchedule>;
+  cancelClassSchedule(id: number): Promise<ClassSchedule>;
+  getStudentClassSchedules(studentId: number): Promise<(ClassSchedule & { courseName: string })[]>;
+  
+  // Teacher courses
+  getTeacherCourses(teacherId: number): Promise<Course[]>;
+  updateCourse(courseId: number, data: Partial<CreateCourse>): Promise<Course>;
+  deleteCourse(courseId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -61,7 +84,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createQuizResult(result: CreateQuizResult): Promise<QuizResult> {
-    const [newResult] = await db.insert(quizResults).values(result).returning();
+    const quizData = {
+      ...result,
+      traits: result.traits ? Array.from(result.traits) : null
+    } as any;
+    const [newResult] = await db.insert(quizResults).values(quizData).returning();
     return newResult;
   }
 
@@ -84,7 +111,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createCourse(course: CreateCourse): Promise<Course> {
-    const [newCourse] = await db.insert(courses).values(course).returning();
+    const courseData = { 
+      ...course, 
+      recommendedFor: course.recommendedFor ? Array.from(course.recommendedFor) : null 
+    } as any;
+    const [newCourse] = await db.insert(courses).values(courseData).returning();
     return newCourse;
   }
 
@@ -129,6 +160,137 @@ export class DatabaseStorage implements IStorage {
   async createCourseSession(session: CreateCourseSession): Promise<CourseSession> {
     const [newSession] = await db.insert(courseSessions).values(session).returning();
     return newSession;
+  }
+
+  // ===== ENROLLMENTS =====
+  async enrollStudent(enrollment: CreateEnrollment): Promise<Enrollment> {
+    const [newEnrollment] = await db.insert(enrollments).values(enrollment).returning();
+    return newEnrollment;
+  }
+
+  async getStudentEnrollments(studentId: number): Promise<Enrollment[]> {
+    return await db.select().from(enrollments).where(eq(enrollments.studentId, studentId));
+  }
+
+  async getCourseEnrollments(courseId: number): Promise<Enrollment[]> {
+    return await db.select().from(enrollments).where(eq(enrollments.courseId, courseId));
+  }
+
+  async getEnrollment(studentId: number, courseId: number): Promise<Enrollment | undefined> {
+    const [enrollment] = await db.select()
+      .from(enrollments)
+      .where(and(eq(enrollments.studentId, studentId), eq(enrollments.courseId, courseId)));
+    return enrollment;
+  }
+
+  async approveEnrollment(enrollmentId: number): Promise<Enrollment> {
+    const [updated] = await db.update(enrollments)
+      .set({ status: "approved" })
+      .where(eq(enrollments.id, enrollmentId))
+      .returning();
+    return updated;
+  }
+
+  async rejectEnrollment(enrollmentId: number): Promise<Enrollment> {
+    const [updated] = await db.update(enrollments)
+      .set({ status: "rejected" })
+      .where(eq(enrollments.id, enrollmentId))
+      .returning();
+    return updated;
+  }
+
+  // ===== CLASS SCHEDULES =====
+  async getClassSchedules(courseId: number): Promise<ClassSchedule[]> {
+    return await db.select()
+      .from(classSchedules)
+      .where(eq(classSchedules.courseId, courseId))
+      .orderBy(classSchedules.startTime);
+  }
+
+  async getClassSchedule(id: number): Promise<ClassSchedule | undefined> {
+    const [schedule] = await db.select().from(classSchedules).where(eq(classSchedules.id, id));
+    return schedule;
+  }
+
+  async createClassSchedule(schedule: CreateClassSchedule): Promise<ClassSchedule> {
+    const [newSchedule] = await db.insert(classSchedules).values(schedule).returning();
+    return newSchedule;
+  }
+
+  async updateClassSchedule(id: number, data: Partial<CreateClassSchedule>): Promise<ClassSchedule> {
+    const [updated] = await db.update(classSchedules)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(classSchedules.id, id))
+      .returning();
+    return updated;
+  }
+
+  async cancelClassSchedule(id: number): Promise<ClassSchedule> {
+    const [updated] = await db.update(classSchedules)
+      .set({ isCanceled: true, canceledAt: new Date(), updatedAt: new Date() })
+      .where(eq(classSchedules.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getStudentClassSchedules(studentId: number): Promise<(ClassSchedule & { courseName: string })[]> {
+    // Get all enrollments for the student
+    const studentEnrollments = await this.getStudentEnrollments(studentId);
+    
+    if (studentEnrollments.length === 0) {
+      return [];
+    }
+
+    const courseIds = studentEnrollments.map(e => e.courseId);
+    
+    // Get all class schedules for those courses
+    const schedules = await db.select({
+      id: classSchedules.id,
+      courseId: classSchedules.courseId,
+      title: classSchedules.title,
+      description: classSchedules.description,
+      startTime: classSchedules.startTime,
+      endTime: classSchedules.endTime,
+      timeZone: classSchedules.timeZone,
+      meetingPlatform: classSchedules.meetingPlatform,
+      meetingUrl: classSchedules.meetingUrl,
+      isRecurring: classSchedules.isRecurring,
+      recurringPattern: classSchedules.recurringPattern,
+      isCanceled: classSchedules.isCanceled,
+      canceledAt: classSchedules.canceledAt,
+      createdAt: classSchedules.createdAt,
+      updatedAt: classSchedules.updatedAt,
+      courseName: courses.title,
+    })
+    .from(classSchedules)
+    .innerJoin(courses, eq(classSchedules.courseId, courses.id))
+    .where(and(
+      eq(classSchedules.isCanceled, false),
+      // Check if courseId is in the list of enrolled courses
+    ));
+
+    return schedules.filter(s => courseIds.includes(s.courseId)) as any;
+  }
+
+  // ===== TEACHER COURSES =====
+  async getTeacherCourses(teacherId: number): Promise<Course[]> {
+    return await db.select().from(courses).where(eq(courses.creatorId, teacherId));
+  }
+
+  async updateCourse(courseId: number, data: Partial<CreateCourse>): Promise<Course> {
+    const updateData = data as any;
+    if (updateData.recommendedFor) {
+      updateData.recommendedFor = Array.from(updateData.recommendedFor);
+    }
+    const [updated] = await db.update(courses)
+      .set(updateData)
+      .where(eq(courses.id, courseId))
+      .returning();
+    return updated;
+  }
+
+  async deleteCourse(courseId: number): Promise<void> {
+    await db.delete(courses).where(eq(courses.id, courseId));
   }
 }
 

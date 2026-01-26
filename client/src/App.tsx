@@ -10,9 +10,13 @@ import Courses from "@/pages/Courses";
 import { Login } from "./pages/Login";
 import { Register } from "./pages/Register";
 import { CreateCourse } from "./pages/CreateCourse";
+import { TeacherDashboard } from "./pages/TeacherDashboard";
+import { CourseEnrollment } from "./pages/CourseEnrollment";
+import { StudentCalendar } from "./components/StudentCalendar";
 import { AuthProvider, useAuth } from "./hooks/use-auth.tsx";
+import { Layout } from "./components/Layout";
 
-function ProtectedRoute({ component: Component, ...rest }) {
+function ProtectedRoute({ component: Component, ...rest }: { component: React.ComponentType<any>; [key: string]: any }) {
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
@@ -24,6 +28,37 @@ function ProtectedRoute({ component: Component, ...rest }) {
   }
 
   return <Route {...rest} component={Component} />;
+}
+
+function TeacherProtectedRoute({ component: Component, ...rest }: { component: React.ComponentType<any>; [key: string]: any }) {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <div>Loading...</div>;
+  }
+
+  if (!user) {
+    return <Redirect to="/login" />;
+  }
+
+  if (user.role !== "creator" && user.role !== "admin") {
+    return <Redirect to="/" />;
+  }
+
+  return <Route {...rest} component={Component} />;
+}
+
+function CourseEnrollmentPage() {
+  const { user, isLoading } = useAuth();
+  
+  if (isLoading) return <div>Loading...</div>;
+  if (!user) return <Redirect to="/login" />;
+  
+  return (
+    <Layout>
+      <CourseEnrollment />
+    </Layout>
+  );
 }
 
 function Router() {
@@ -40,7 +75,16 @@ function Router() {
       <ProtectedRoute path="/" component={Dashboard} />
       <ProtectedRoute path="/quiz" component={Quiz} />
       <ProtectedRoute path="/courses" component={Courses} />
-      <ProtectedRoute path="/create-course" component={CreateCourse} />
+      <Route path="/courses/:id" component={CourseEnrollmentPage} />
+      <TeacherProtectedRoute path="/teacher" component={TeacherDashboard} />
+      <ProtectedRoute 
+        path="/dashboard" 
+        component={() => (
+          <Layout>
+            <StudentCalendar />
+          </Layout>
+        )} 
+      />
       <Route component={NotFound} />
     </Switch>
   );

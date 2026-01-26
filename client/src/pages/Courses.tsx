@@ -1,12 +1,17 @@
 import { Layout } from "@/components/Layout";
 import { useCourses, useUpdateProgress } from "@/hooks/use-courses";
+import { useAuth } from "@/hooks/use-auth";
 import { CourseCard } from "@/components/CourseCard";
-import { Loader2, Search, Filter } from "lucide-react";
+import { Loader2, Search, Filter, Plus } from "lucide-react";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { useLocation } from "wouter";
 
 export default function Courses() {
   const { data: courses, isLoading } = useCourses();
+  const { user } = useAuth();
+  const [, navigate] = useLocation();
   const { mutate: updateProgress, isPending: isUpdating } = useUpdateProgress();
   const [search, setSearch] = useState("");
 
@@ -34,11 +39,23 @@ export default function Courses() {
       <div className="max-w-6xl mx-auto space-y-8">
         <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h1 className="text-3xl md:text-4xl font-display font-bold text-slate-900 mb-2">All Courses</h1>
-            <p className="text-slate-500">Expand your skills with our curated learning paths</p>
+            <h1 className="text-3xl md:text-4xl font-display font-bold text-slate-900 mb-2">
+              {user?.role === "creator" || user?.role === "admin" ? "Browse Courses" : "All Courses"}
+            </h1>
+            <p className="text-slate-500">
+              {user?.role === "creator" || user?.role === "admin" 
+                ? "Browse and enroll in courses"
+                : "Expand your skills with our curated learning paths"}
+            </p>
           </div>
           
           <div className="flex items-center gap-3 w-full md:w-auto">
+            {(user?.role === "creator" || user?.role === "admin") && (
+              <Button onClick={() => navigate("/teacher")} className="gap-2">
+                <Plus className="w-4 h-4" />
+                Manage Courses
+              </Button>
+            )}
             <div className="relative flex-1 md:w-80">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input 
